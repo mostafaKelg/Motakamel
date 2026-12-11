@@ -1,0 +1,305 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --font-sans: var(--font-cairo), "Cairo", system-ui, -apple-system, sans-serif;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+/* ==========================================================================
+   DEFAULT / CORPORATE BLUE (الأزرق المؤسسي)
+   ========================================================================== */
+:root,
+[data-theme="corporate-blue"] {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #eff6ff;
+  --secondary-foreground: #1e3a8a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #dbeafe;
+  --accent-foreground: #1e40af;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2563eb;
+  --success: #16a34a;
+  --warning: #d97706;
+}
+
+.dark,
+.dark[data-theme="corporate-blue"] {
+  --background: #090d16;
+  --foreground: #f1f5f9;
+  --card: #111827;
+  --card-foreground: #f1f5f9;
+  --popover: #111827;
+  --popover-foreground: #f1f5f9;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #dbeafe;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1e3a8a;
+  --accent-foreground: #eff6ff;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1f2937;
+  --input: #334155;
+  --ring: #60a5fa;
+  --success: #22c55e;
+  --warning: #f59e0b;
+}
+
+/* ==========================================================================
+   EMERALD FINANCE (الأخضر الزمردي)
+   ========================================================================== */
+[data-theme="emerald-finance"] {
+  --background: #f6faf8;
+  --foreground: #0b1f17;
+  --card: #ffffff;
+  --card-foreground: #0b1f17;
+  --popover: #ffffff;
+  --popover-foreground: #0b1f17;
+  --primary: #059669;
+  --primary-foreground: #ffffff;
+  --secondary: #ecfdf5;
+  --secondary-foreground: #064e3b;
+  --muted: #eef5f1;
+  --muted-foreground: #4b6b5d;
+  --accent: #d1fae5;
+  --accent-foreground: #065f46;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #d7e6de;
+  --input: #b8d3c5;
+  --ring: #10b981;
+  --success: #059669;
+  --warning: #d97706;
+}
+
+.dark[data-theme="emerald-finance"] {
+  --background: #07130f;
+  --foreground: #ecfdf5;
+  --card: #0d1f18;
+  --card-foreground: #ecfdf5;
+  --popover: #0d1f18;
+  --popover-foreground: #ecfdf5;
+  --primary: #10b981;
+  --primary-foreground: #032016;
+  --secondary: #132d23;
+  --secondary-foreground: #a7f3d0;
+  --muted: #132d23;
+  --muted-foreground: #86b3a1;
+  --accent: #064e3b;
+  --accent-foreground: #d1fae5;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1b3a2e;
+  --input: #275342;
+  --ring: #34d399;
+  --success: #34d399;
+  --warning: #fbbf24;
+}
+
+/* ==========================================================================
+   SLATE MINIMAL (الرمادي الاردوازي)
+   ========================================================================== */
+[data-theme="slate-minimal"] {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #334155;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #475569;
+  --success: #16a34a;
+  --warning: #d97706;
+}
+
+.dark[data-theme="slate-minimal"] {
+  --background: #0a0c10;
+  --foreground: #f8fafc;
+  --card: #12161f;
+  --card-foreground: #f8fafc;
+  --popover: #12161f;
+  --popover-foreground: #f8fafc;
+  --primary: #94a3b8;
+  --primary-foreground: #0f172a;
+  --secondary: #1e2430;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1e2430;
+  --muted-foreground: #94a3b8;
+  --accent: #273040;
+  --accent-foreground: #f8fafc;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #232a38;
+  --input: #334155;
+  --ring: #94a3b8;
+  --success: #22c55e;
+  --warning: #f59e0b;
+}
+
+/* ==========================================================================
+   WARM AMBER / TEAL (العنبري الدافئ)
+   ========================================================================== */
+[data-theme="warm-amber"] {
+  --background: #fcfaf6;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+  --primary: #d97706;
+  --primary-foreground: #ffffff;
+  --secondary: #fef3c7;
+  --secondary-foreground: #78350f;
+  --muted: #f5f2eb;
+  --muted-foreground: #78716c;
+  --accent: #ccfbf1;
+  --accent-foreground: #115e59;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e7e2d8;
+  --input: #d6cfc2;
+  --ring: #f59e0b;
+  --success: #0d9488;
+  --warning: #d97706;
+}
+
+.dark[data-theme="warm-amber"] {
+  --background: #12100d;
+  --foreground: #fafaf9;
+  --card: #1c1914;
+  --card-foreground: #fafaf9;
+  --popover: #1c1914;
+  --popover-foreground: #fafaf9;
+  --primary: #f59e0b;
+  --primary-foreground: #1c1917;
+  --secondary: #292218;
+  --secondary-foreground: #fde68a;
+  --muted: #26221c;
+  --muted-foreground: #a8a29e;
+  --accent: #134e4a;
+  --accent-foreground: #ccfbf1;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #2e2922;
+  --input: #443c31;
+  --ring: #fbbf24;
+  --success: #14b8a6;
+  --warning: #fbbf24;
+}
+
+/* ==========================================================================
+   UI DENSITY TOKENS (كثافة العرض)
+   ========================================================================== */
+:root,
+[data-density="comfortable"] {
+  --density-control-h: 2.5rem;
+  --density-cell-py: 0.75rem;
+  --density-cell-px: 1rem;
+  --density-card-p: 1.5rem;
+  --density-gap: 1rem;
+}
+
+[data-density="compact"] {
+  --density-control-h: 2rem;
+  --density-cell-py: 0.375rem;
+  --density-cell-px: 0.625rem;
+  --density-card-p: 1rem;
+  --density-gap: 0.625rem;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* Tabular numbers for financial accuracy */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes icon-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+.animate-icon-float {
+  animation: icon-float 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-icon-float {
+    animation: none;
+  }
+}
+
+/* Keep browser autofill consistent with active Light/Dark theme */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--background) inset !important;
+  box-shadow: 0 0 0 1000px var(--background) inset !important;
+  -webkit-text-fill-color: var(--foreground) !important;
+  caret-color: var(--foreground) !important;
+  transition: background-color 9999s ease-out 0s;
+}
