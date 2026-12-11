@@ -74,6 +74,8 @@ export function InvoiceEditorClient({
     invoiceType === "quote";
   const isOperational =
     invoiceType !== "quote" && invoiceType !== "purchase_order";
+  const isReturn =
+    invoiceType === "sale_return" || invoiceType === "purchase_return";
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Item[]>([]);
@@ -334,7 +336,7 @@ export function InvoiceEditorClient({
 
     const disc = Number(discountAmount) || 0;
     const extra = Number(extraAmount) || 0;
-    const whtPct = Number(whtRate) || 0;
+    const whtPct = isReturn ? 0 : Number(whtRate) || 0;
     const whtAmount = Math.max(subtotal - disc, 0) * (whtPct / 100);
     const grandTotal = Math.max(
       subtotal - disc + extra + totalTax - whtAmount,
@@ -352,7 +354,7 @@ export function InvoiceEditorClient({
       paid,
       remaining,
     };
-  }, [lines, taxMode, discountAmount, extraAmount, whtRate, paidAmount]);
+  }, [lines, taxMode, discountAmount, extraAmount, whtRate, paidAmount, isReturn]);
 
   async function handleSave(action: "new" | "print" | "close") {
     if (!company) return;
@@ -380,7 +382,7 @@ export function InvoiceEditorClient({
       tax_mode: taxMode,
       discount_amount: Number(discountAmount) || 0,
       extra_amount: Number(extraAmount) || 0,
-      wht_rate: Number(whtRate) || 0,
+      wht_rate: isReturn ? 0 : Number(whtRate) || 0,
       paid_amount: isOperational ? Number(paidAmount) || 0 : 0,
       notes: notes.trim() || null,
       items: lines.map((l) => ({
@@ -773,8 +775,9 @@ export function InvoiceEditorClient({
                       <Label>ضريبة الخصم والتحصيل (%)</Label>
                       <select
                         value={whtRate}
+                        disabled={isReturn}
                         onChange={(e) => setWhtRate(e.target.value)}
-                        className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm"
+                        className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50"
                       >
                         <option value="0">بدون خصم وتحصيل (0%)</option>
                         <option value="1">توريدات (1%)</option>
