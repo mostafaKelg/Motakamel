@@ -115,3 +115,83 @@ REVOKE ALL ON FUNCTION public.set_item_opening_stock(uuid, uuid, numeric, numeri
     FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_item_opening_stock(uuid, uuid, numeric, numeric, uuid, text)
     TO authenticated;
+
+-- 4. Bundle prices and cost are always the sum of their components
+--    (kept in sync whenever components or component prices change).
+CREATE OR REPLACE FUNCTION public.recalc_bundle_totals(p_bundle_item_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_cost numeric;
+    v_sale numeric;
+    v_wholesale numeric;
+BEGIN
+    SELECT
+        COALESCE(SUM(COALESCE(c.avg_cost, c.purchase_price) * bc.qty_per_bundle), 0),
+        COALESCE(SUM(c.sale_price * bc.qty_per_bundle), 0),
+        COALESCE(SUM(c.wholesale_price * bc.qty_per_bundle), 0)
+    INTO v_cost, v_sale, v_wholesale
+    FROM public.item_bundle_components bc
+    JOIN public.items c ON c.id = bc.component_item_id
+    WHERE bc.bundle_item_id = p_bundle_item_id;
+
+    UPDATE public.items
+    SET purchase_price = v_cost,
+        sale_price = v_sale,
+        wholesale_price = v_wholesale
+    WHERE id = p_bundle_item_id
+      AND item_type = 'bundle'
+      AND (purchase_price, sale_price, wholesale_price)
+          IS DISTINCT FROM (v_cost, v_sale, v_wholesale);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.recalc_bundle_totals(uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.sync_bundle_totals_from_component()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'item_bundle_components' THEN
+        IF TG_OP <> 'INSERT' THEN
+            PERFORM public.recalc_bundle_totals(OLD.bundle_item_id);
+        END IF;
+        IF TG_OP <> 'DELETE' THEN
+            PERFORM public.recalc_bundle_totals(NEW.bundle_item_id);
+        END IF;
+        RETURN COALESCE(NEW, OLD);
+    END IF;
+
+    -- Safety valve against cyclic bundle definitions
+    IF pg_trigger_depth() > 10 THEN
+        RETURN NEW;
+    END IF;
+
+    -- items: a component price/avg_cost changed => refresh every bundle using it
+    IF NEW.purchase_price IS DISTINCT FROM OLD.purchase_price
+       OR NEW.sale_price IS DISTINCT FROM OLD.sale_price
+       OR NEW.wholesale_price IS DISTINCT FROM OLD.wholesale_price
+       OR NEW.avg_cost IS DISTINCT FROM OLD.avg_cost THEN
+        PERFORM public.recalc_bundle_totals(bc.bundle_item_id)
+        FROM public.item_bundle_components bc
+        WHERE bc.component_item_id = NEW.id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_bundle_totals_components ON public.item_bundle_components;
+CREATE TRIGGER trg_sync_bundle_totals_components
+    AFTER INSERT OR UPDATE OR DELETE ON public.item_bundle_components
+    FOR EACH ROW EXECUTE FUNCTION public.sync_bundle_totals_from_component();
+
+DROP TRIGGER IF EXISTS trg_sync_bundle_totals_items ON public.items;
+CREATE TRIGGER trg_sync_bundle_totals_items
+    AFTER UPDATE OF purchase_price, sale_price, wholesale_price, avg_cost ON public.items
+    FOR EACH ROW EXECUTE FUNCTION public.sync_bundle_totals_from_component();

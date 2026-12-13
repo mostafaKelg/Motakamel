@@ -17,7 +17,7 @@ export function TabStrip({ tabs }: { tabs: TabLinkItem[] }) {
   return (
     <nav
       aria-label="تبويبات القسم"
-      className="flex items-center gap-1.5 overflow-x-auto rounded-xl border border-border bg-muted/50 p-1"
+      className="sticky top-16 z-20 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-border bg-background/95 p-1 backdrop-blur shadow-xs"
     >
       {tabs.map((tab) => {
         const active =

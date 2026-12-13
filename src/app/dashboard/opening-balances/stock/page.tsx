@@ -112,12 +112,17 @@ export default function OpeningStockPage() {
                   className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm"
                 >
                   <option value="">اختر الصنف...</option>
-                  {items.map((it) => (
-                    <option key={it.id} value={it.id}>
-                      {it.name_ar} ({it.code})
-                    </option>
-                  ))}
+                  {items
+                    .filter((it) => it.item_type !== "bundle")
+                    .map((it) => (
+                      <option key={it.id} value={it.id}>
+                        {it.name_ar} ({it.code})
+                      </option>
+                    ))}
                 </select>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  الأطقم غير مدرجة هنا لأن رصيدها يُحسب تلقائياً من مكوناتها.
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="qty">الكمية الافتتاحية *</Label>

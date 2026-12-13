@@ -10,6 +10,7 @@ import { TabStrip } from "@/components/dashboard/tab-strip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { formatNumber } from "@/lib/utils";
 import type { CashTransaction, CashVoucherType, Contact, Safe } from "@/types/database";
@@ -27,6 +28,14 @@ export default function CashListPage() {
   const [rows, setRows] = useState<CashTransaction[]>([]);
   const [safeMap, setSafeMap] = useState<Record<string, string>>({});
   const [contactMap, setContactMap] = useState<Record<string, string>>({});
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  const filteredRows = rows.filter((r) => {
+    if (dateFrom && r.voucher_date < dateFrom) return false;
+    if (dateTo && r.voucher_date > dateTo) return false;
+    return true;
+  });
 
   useEffect(() => {
     if (!company) return;
@@ -37,7 +46,7 @@ export default function CashListPage() {
         .from("cash_transactions")
         .select("*")
         .eq("company_id", company.id)
-        .order("created_at", { ascending: false }),
+        .order("voucher_date", { ascending: false }),
       supabase.from("safes").select("id, name_ar").eq("company_id", company.id),
       supabase.from("contacts").select("id, name").eq("company_id", company.id),
     ]).then(([txRes, safeRes, contactRes]) => {
@@ -87,7 +96,50 @@ export default function CashListPage() {
       <TabStrip tabs={CASH_TABS} />
 
       <Card>
-        <CardContent className="p-4">
+        <CardContent className="space-y-4 p-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <label htmlFor="cash-date-from" className="text-xs font-semibold text-muted-foreground">
+                من تاريخ
+              </label>
+              <Input
+                id="cash-date-from"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="h-9 w-40"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="cash-date-to" className="text-xs font-semibold text-muted-foreground">
+                إلى تاريخ
+              </label>
+              <Input
+                id="cash-date-to"
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="h-9 w-40"
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+              >
+                مسح الفلتر
+              </Button>
+            )}
+            <span className="ms-auto text-xs font-semibold text-muted-foreground tabular-nums">
+              عدد السندات: {filteredRows.length}
+            </span>
+          </div>
+
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-right text-sm">
               <thead className="bg-muted text-xs text-muted-foreground">
@@ -101,14 +153,16 @@ export default function CashListPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.length === 0 ? (
+                {filteredRows.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-muted-foreground">
-                      لا توجد حركات نقدية مسجلة بعد.
+                      {dateFrom || dateTo
+                        ? "لا توجد حركات نقدية داخل الفترة المحددة."
+                        : "لا توجد حركات نقدية مسجلة بعد."}
                     </td>
                   </tr>
                 ) : (
-                  rows.map((r) => (
+                  filteredRows.map((r) => (
                     <tr key={r.id} className="hover:bg-muted/20">
                       <td className="px-[var(--density-cell-px)] py-[var(--density-cell-py)] font-mono text-xs font-bold tabular-nums">
                         {r.voucher_no}

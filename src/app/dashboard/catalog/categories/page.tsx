@@ -19,6 +19,7 @@ export default function CategoriesPage() {
   const [rows, setRows] = useState<Category[]>([]);
   const [nameAr, setNameAr] = useState("");
   const [description, setDescription] = useState("");
+  const [defaultCommissionRate, setDefaultCommissionRate] = useState("0");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export default function CategoriesPage() {
       company_id: company.id,
       name_ar: nameAr.trim(),
       description: description.trim() || null,
+      default_commission_rate: Math.max(0, Math.min(100, Number(defaultCommissionRate) || 0)),
     };
 
     const { error } = editingId
@@ -75,6 +77,7 @@ export default function CategoriesPage() {
     }
     setNameAr("");
     setDescription("");
+    setDefaultCommissionRate("0");
     setEditingId(null);
     await loadRows();
   }
@@ -92,6 +95,10 @@ export default function CategoriesPage() {
         company_id: company.id,
         name_ar: String(r["اسم التصنيف"] || r["name_ar"] || "").trim(),
         description: String(r["الوصف"] || r["description"] || "").trim() || null,
+        default_commission_rate: Math.max(
+          0,
+          Math.min(100, Number(r["العمولة الافتراضية (%)"] || r["default_commission_rate"] || 0) || 0)
+        ),
       }))
       .filter((r) => r.name_ar.length > 0);
     if (payload.length === 0) return;
@@ -114,8 +121,8 @@ export default function CategoriesPage() {
         actions={
           <ExcelImportButton
             templateFileName="نموذج_التصنيفات"
-            templateHeaders={["اسم التصنيف", "الوصف"]}
-            sampleRow={{ "اسم التصنيف": "ملابس رجالي", الوصف: "قمصان وبنطلونات" }}
+            templateHeaders={["اسم التصنيف", "الوصف", "العمولة الافتراضية (%)"]}
+            sampleRow={{ "اسم التصنيف": "ملابس رجالي", الوصف: "قمصان وبنطلونات", "العمولة الافتراضية (%)": 5 }}
             onImportRows={handleExcelImport}
           />
         }
@@ -153,6 +160,19 @@ export default function CategoriesPage() {
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="commRate">نسبة العمولة الافتراضية (%)</Label>
+                <Input
+                  id="commRate"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  value={defaultCommissionRate}
+                  onChange={(e) => setDefaultCommissionRate(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
               <div className="flex gap-2">
                 <Button type="submit" disabled={saving} className="flex-1">
                   <Plus className="h-4 w-4" />
@@ -184,13 +204,14 @@ export default function CategoriesPage() {
                   <tr>
                     <th className="px-[var(--density-cell-px)] py-[var(--density-cell-py)]">التصنيف</th>
                     <th className="px-[var(--density-cell-px)] py-[var(--density-cell-py)]">الوصف</th>
+                    <th className="px-[var(--density-cell-px)] py-[var(--density-cell-py)]">العمولة الافتراضية</th>
                     <th className="px-[var(--density-cell-px)] py-[var(--density-cell-py)]">إجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {rows.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="py-8 text-center text-muted-foreground">
+                      <td colSpan={4} className="py-8 text-center text-muted-foreground">
                         لا توجد تصنيفات بعد.
                       </td>
                     </tr>
@@ -203,6 +224,9 @@ export default function CategoriesPage() {
                         <td className="px-[var(--density-cell-px)] py-[var(--density-cell-py)] text-xs text-muted-foreground">
                           {row.description ?? "—"}
                         </td>
+                        <td className="px-[var(--density-cell-px)] py-[var(--density-cell-py)] font-mono text-xs">
+                          %{Number(row.default_commission_rate ?? 0).toFixed(2)}
+                        </td>
                         <td className="px-[var(--density-cell-px)] py-[var(--density-cell-py)]">
                           <div className="flex items-center gap-1">
                             <Button
@@ -213,6 +237,7 @@ export default function CategoriesPage() {
                                 setEditingId(row.id);
                                 setNameAr(row.name_ar);
                                 setDescription(row.description ?? "");
+                                setDefaultCommissionRate(String(row.default_commission_rate ?? 0));
                               }}
                             >
                               <Pencil className="h-3.5 w-3.5" />

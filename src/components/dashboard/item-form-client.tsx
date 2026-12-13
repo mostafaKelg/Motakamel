@@ -11,7 +11,9 @@ import {
   Package,
   Plus,
   Save,
+  Star,
   Trash2,
+  Truck,
   Warehouse as WarehouseIcon,
 } from "lucide-react";
 import { useCompany } from "@/components/dashboard/company-context";
@@ -33,7 +35,9 @@ import { createClient } from "@/lib/supabase/client";
 import { cn, formatNumber } from "@/lib/utils";
 import type {
   Category,
+  Contact,
   Item,
+  ItemSupplier,
   ItemType,
   TaxRate,
   Unit,
@@ -43,6 +47,12 @@ import type {
 interface BundleRowDraft {
   component_item_id: string;
   qty_per_bundle: string;
+}
+
+interface SupplierRowDraft {
+  contact_id: string;
+  supplier_code: string;
+  is_preferred: boolean;
 }
 
 export function ItemFormClient({ itemId }: { itemId?: string }) {
@@ -57,6 +67,7 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
   const [taxRates, setTaxRates] = useState<TaxRate[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [standardItems, setStandardItems] = useState<Item[]>([]);
+  const [suppliers, setSuppliers] = useState<Contact[]>([]);
 
   // Core fields
   const [itemType, setItemType] = useState<ItemType>("standard");
@@ -88,6 +99,9 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
   // Bundle Components
   const [bundleComponents, setBundleComponents] = useState<BundleRowDraft[]>([]);
 
+  // Item <-> suppliers
+  const [supplierRows, setSupplierRows] = useState<SupplierRowDraft[]>([]);
+
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -98,7 +112,8 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
 
     async function loadData() {
       if (!company) return;
-      const [catRes, unitRes, taxRes, whRes, itemsRes] = await Promise.all([
+      const [catRes, unitRes, taxRes, whRes, itemsRes, suppliersRes] =
+        await Promise.all([
         supabase
           .from("categories")
           .select("*")
@@ -127,6 +142,13 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
           .eq("company_id", company.id)
           .eq("item_type", "standard")
           .order("name_ar"),
+        supabase
+          .from("contacts")
+          .select("*")
+          .eq("company_id", company.id)
+          .in("type", ["supplier", "both"])
+          .eq("is_active", true)
+          .order("name"),
       ]);
 
       if (!active) return;
@@ -140,14 +162,20 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
       setTaxRates(loadedTaxRates);
       setWarehouses(loadedWarehouses);
       setStandardItems(loadedStdItems.filter((i) => i.id !== itemId));
+      setSuppliers((suppliersRes.data ?? []) as Contact[]);
 
       if (itemId) {
-        const [itemRes, compRes] = await Promise.all([
+        const [itemRes, compRes, supLinkRes] = await Promise.all([
           supabase.from("items").select("*").eq("id", itemId).single(),
           supabase
             .from("item_bundle_components")
             .select("*")
             .eq("bundle_item_id", itemId),
+          supabase
+            .from("item_suppliers")
+            .select("*")
+            .eq("item_id", itemId)
+            .order("is_preferred", { ascending: false }),
         ]);
 
         if (!active) return;
@@ -183,10 +211,24 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
             }))
           );
         }
+
+        if (supLinkRes.data) {
+          setSupplierRows(
+            (supLinkRes.data as ItemSupplier[]).map((s) => ({
+              contact_id: s.contact_id,
+              supplier_code: s.supplier_code ?? "",
+              is_preferred: s.is_preferred,
+            }))
+          );
+        }
       } else {
         setCode(`ITM-${String(loadedStdItems.length + 1).padStart(4, "0")}`);
         setTaxRateId(loadedTaxRates.find((t) => t.is_default)?.id ?? "");
         setDefaultWarehouseId(loadedWarehouses[0]?.id ?? "");
+        // No taxes configured/enabled for the company => items are exempt by default.
+        if (!company.tax_enabled || loadedTaxRates.length === 0) {
+          setIsTaxExempt(true);
+        }
       }
 
       setLoading(false);
@@ -244,6 +286,48 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
     );
   }
 
+  function addSupplierRow() {
+    setSupplierRows((prev) => [
+      ...prev,
+      { contact_id: "", supplier_code: "", is_preferred: prev.length === 0 },
+    ]);
+  }
+
+  function removeSupplierRow(index: number) {
+    setSupplierRows((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
+  function updateSupplierRow(
+    index: number,
+    patch: Partial<SupplierRowDraft>
+  ) {
+    setSupplierRows((prev) =>
+      prev.map((row, idx) => {
+        if (idx !== index) {
+          // keep a single preferred supplier
+          return patch.is_preferred ? { ...row, is_preferred: false } : row;
+        }
+        return { ...row, ...patch };
+      })
+    );
+  }
+
+  // Bundle pricing: price and cost are the sum of the components.
+  const bundleTotals = (() => {
+    let cost = 0;
+    let sale = 0;
+    let wholesale = 0;
+    for (const row of bundleComponents) {
+      const comp = standardItems.find((i) => i.id === row.component_item_id);
+      const qty = Number(row.qty_per_bundle) || 0;
+      if (!comp || qty <= 0) continue;
+      cost += (comp.avg_cost || comp.purchase_price) * qty;
+      sale += comp.sale_price * qty;
+      wholesale += comp.wholesale_price * qty;
+    }
+    return { cost, sale, wholesale };
+  })();
+
   // Compute live available sets if bundle
   const computedBundleSets = (() => {
     const valid = bundleComponents.filter(
@@ -279,6 +363,17 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
     setSaving(true);
     const supabase = createClient();
 
+    const isBundle = itemType === "bundle";
+    const effectivePurchasePrice = isBundle
+      ? bundleTotals.cost
+      : Number(purchasePrice) || 0;
+    const effectiveSalePrice = isBundle
+      ? bundleTotals.sale
+      : Number(salePrice) || 0;
+    const effectiveWholesalePrice = isBundle
+      ? bundleTotals.wholesale
+      : Number(wholesalePrice) || 0;
+
     const payload = {
       company_id: company.id,
       code: code.trim(),
@@ -289,9 +384,9 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
       unit_id: unitId || null,
       tax_rate_id: isTaxExempt ? null : taxRateId || null,
       is_tax_exempt: isTaxExempt,
-      purchase_price: Number(purchasePrice) || 0,
-      sale_price: Number(salePrice) || 0,
-      wholesale_price: Number(wholesalePrice) || 0,
+      purchase_price: effectivePurchasePrice,
+      sale_price: effectiveSalePrice,
+      wholesale_price: effectiveWholesalePrice,
       min_stock: Number(minStock) || 0,
       default_warehouse_id: defaultWarehouseId || null,
       bin_location: binLocation.trim() || null,
@@ -352,10 +447,10 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
       }
     }
 
-    // Apply direct opening stock on creation if > 0
-    if (!isEdit && savedId) {
+    // Apply direct opening stock on creation if > 0 (bundles never hold stock)
+    if (!isEdit && savedId && itemType !== "bundle") {
       const qtyNum = Number(openingQty) || 0;
-      const costNum = Number(openingCost) || Number(purchasePrice) || 0;
+      const costNum = Number(openingCost) || effectivePurchasePrice || 0;
       if (qtyNum > 0) {
         const { error: opErr } = await supabase.rpc("set_item_opening_stock", {
           p_company_id: company.id,
@@ -368,6 +463,36 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
         if (opErr) {
           setSaving(false);
           setFeedback(opErr.message);
+          return;
+        }
+      }
+    }
+
+    // Sync item <-> supplier links
+    if (savedId) {
+      const validSuppliers = supplierRows.filter((s) => s.contact_id);
+      const { error: delSupErr } = await supabase
+        .from("item_suppliers")
+        .delete()
+        .eq("item_id", savedId);
+      if (delSupErr) {
+        setSaving(false);
+        setFeedback(delSupErr.message);
+        return;
+      }
+      if (validSuppliers.length > 0) {
+        const { error: supErr } = await supabase.from("item_suppliers").insert(
+          validSuppliers.map((s) => ({
+            company_id: company.id,
+            item_id: savedId,
+            contact_id: s.contact_id,
+            supplier_code: s.supplier_code.trim() || null,
+            is_preferred: s.is_preferred,
+          }))
+        );
+        if (supErr) {
+          setSaving(false);
+          setFeedback(supErr.message);
           return;
         }
       }
@@ -570,6 +695,27 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                         <Plus className="h-4 w-4" />
                         إضافة قطعة مكونة للطقم
                       </Button>
+
+                      <div className="grid gap-2 rounded-xl border border-primary/30 bg-secondary/50 p-3 text-xs sm:grid-cols-3">
+                        <div>
+                          <span className="text-muted-foreground">سعر الشراء المحسوب: </span>
+                          <span className="font-bold tabular-nums">
+                            {formatNumber(bundleTotals.cost, 2)} ج.م
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">سعر البيع المحسوب: </span>
+                          <span className="font-bold tabular-nums">
+                            {formatNumber(bundleTotals.sale, 2)} ج.م
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">سعر الجملة المحسوب: </span>
+                          <span className="font-bold tabular-nums">
+                            {formatNumber(bundleTotals.wholesale, 2)} ج.م
+                          </span>
+                        </div>
+                      </div>
                     </>
                   )}
                 </CardContent>
@@ -649,63 +795,93 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="taxRateId">الضريبة</Label>
-                  <div className="flex items-center gap-2">
-                    <select
-                      id="taxRateId"
-                      disabled={isTaxExempt}
-                      value={taxRateId}
-                      onChange={(e) => setTaxRateId(e.target.value)}
-                      className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50"
-                    >
-                      <option value="">الافتراضي</option>
-                      {taxRates.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name_ar} ({t.rate}%)
-                        </option>
-                      ))}
-                    </select>
-                    <label className="flex shrink-0 items-center gap-1.5 text-xs cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isTaxExempt}
-                        onChange={(e) => setIsTaxExempt(e.target.checked)}
-                        className="accent-primary"
-                      />
-                      معفى
-                    </label>
-                  </div>
+                  {company && !company.tax_enabled ? (
+                    <div className="flex h-[var(--density-control-h)] items-center rounded-lg border border-dashed border-border bg-muted/40 px-3 text-xs text-muted-foreground">
+                      الضرائب غير مفعّلة للشركة — الصنف معفى ضريبياً.
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <select
+                        id="taxRateId"
+                        disabled={isTaxExempt}
+                        value={taxRateId}
+                        onChange={(e) => setTaxRateId(e.target.value)}
+                        className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50"
+                      >
+                        <option value="">الافتراضي</option>
+                        {taxRates.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name_ar} ({t.rate}%)
+                          </option>
+                        ))}
+                      </select>
+                      <label className="flex shrink-0 items-center gap-1.5 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isTaxExempt}
+                          onChange={(e) => setIsTaxExempt(e.target.checked)}
+                          className="accent-primary"
+                        />
+                        معفى
+                      </label>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="purchasePrice">سعر الشراء</Label>
+                  <Label htmlFor="purchasePrice">
+                    سعر الشراء{itemType === "bundle" ? " (مجموع المكونات)" : ""}
+                  </Label>
                   <Input
                     id="purchasePrice"
                     type="number"
                     step="0.01"
                     dir="ltr"
-                    value={purchasePrice}
+                    readOnly={itemType === "bundle"}
+                    className={
+                      itemType === "bundle"
+                        ? "bg-muted/50 font-mono text-muted-foreground"
+                        : undefined
+                    }
+                    value={itemType === "bundle" ? bundleTotals.cost.toFixed(2) : purchasePrice}
                     onChange={(e) => setPurchasePrice(e.target.value)}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="salePrice">سعر البيع (قطاعي)</Label>
+                  <Label htmlFor="salePrice">
+                    سعر البيع (قطاعي){itemType === "bundle" ? " — مجموع المكونات" : ""}
+                  </Label>
                   <Input
                     id="salePrice"
                     type="number"
                     step="0.01"
                     dir="ltr"
-                    value={salePrice}
+                    readOnly={itemType === "bundle"}
+                    className={
+                      itemType === "bundle"
+                        ? "bg-muted/50 font-mono text-muted-foreground"
+                        : undefined
+                    }
+                    value={itemType === "bundle" ? bundleTotals.sale.toFixed(2) : salePrice}
                     onChange={(e) => setSalePrice(e.target.value)}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="wholesalePrice">سعر الجملة</Label>
+                  <Label htmlFor="wholesalePrice">
+                    سعر الجملة{itemType === "bundle" ? " (مجموع المكونات)" : ""}
+                  </Label>
                   <Input
                     id="wholesalePrice"
                     type="number"
                     step="0.01"
                     dir="ltr"
-                    value={wholesalePrice}
+                    readOnly={itemType === "bundle"}
+                    className={
+                      itemType === "bundle"
+                        ? "bg-muted/50 font-mono text-muted-foreground"
+                        : undefined
+                    }
+                    value={itemType === "bundle" ? bundleTotals.wholesale.toFixed(2) : wholesalePrice}
                     onChange={(e) => setWholesalePrice(e.target.value)}
                   />
                 </div>
@@ -763,14 +939,10 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                   />
                 </div>
 
-                {!isEdit && (
+                {!isEdit && itemType !== "bundle" && (
                   <>
                     <div className="space-y-1.5">
-                      <Label htmlFor="openingQty">
-                        {itemType === "bundle"
-                          ? "الكمية الافتتاحية (عدد الأطقم)"
-                          : "رصيد أول المدة (الكمية)"}
-                      </Label>
+                      <Label htmlFor="openingQty">رصيد أول المدة (الكمية)</Label>
                       <Input
                         id="openingQty"
                         type="number"
@@ -793,6 +965,117 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                         onChange={(e) => setOpeningCost(e.target.value)}
                       />
                     </div>
+                  </>
+                )}
+
+                {itemType === "bundle" && (
+                  <div className="rounded-xl border border-primary/30 bg-secondary/50 p-3 text-xs leading-relaxed text-secondary-foreground sm:col-span-2">
+                    الطقم لا يملك رصيداً افتتاحياً؛ رصيده المتاح يُحسب تلقائياً من
+                    أرصدة مكوناته، وتكلفته وسعره مجموع المكونات.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Item <-> Suppliers */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Truck className="h-4 w-4 text-primary" />
+                  الموردون
+                </CardTitle>
+                <CardDescription>
+                  اربط الصنف بمورد واحد أو أكثر، مع كود المورد لديه وتحديد المورد المفضل.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {suppliers.length === 0 ? (
+                  <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                    لا يوجد موردون مسجلون بعد. أضف الموردين من صفحة الجهات أولاً.
+                  </div>
+                ) : (
+                  <>
+                    {supplierRows.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="grid gap-2 sm:grid-cols-12 items-end rounded-xl border border-border bg-background/60 p-3"
+                      >
+                        <div className="sm:col-span-6 space-y-1">
+                          <Label>المورد *</Label>
+                          <select
+                            value={row.contact_id}
+                            onChange={(e) =>
+                              updateSupplierRow(idx, { contact_id: e.target.value })
+                            }
+                            required
+                            className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm"
+                          >
+                            <option value="">اختر المورد...</option>
+                            {suppliers
+                              .filter(
+                                (s) =>
+                                  s.id === row.contact_id ||
+                                  !supplierRows.some(
+                                    (r, rIdx) => rIdx !== idx && r.contact_id === s.id
+                                  )
+                              )
+                              .map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3 space-y-1">
+                          <Label>كود المورد</Label>
+                          <Input
+                            dir="ltr"
+                            placeholder="SUP-001"
+                            value={row.supplier_code}
+                            onChange={(e) =>
+                              updateSupplierRow(idx, { supplier_code: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={row.is_preferred}
+                              onChange={(e) =>
+                                updateSupplierRow(idx, {
+                                  is_preferred: e.target.checked,
+                                })
+                              }
+                              className="accent-primary"
+                            />
+                            <Star className="h-3.5 w-3.5 text-amber-500" />
+                            مفضل
+                          </label>
+                        </div>
+                        <div className="sm:col-span-1 flex justify-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => removeSupplierRow(idx)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addSupplierRow}
+                    >
+                      <Plus className="h-4 w-4" />
+                      ربط مورد آخر
+                    </Button>
                   </>
                 )}
               </CardContent>

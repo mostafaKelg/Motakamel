@@ -106,6 +106,7 @@ export interface Category {
   company_id: string;
   name_ar: string;
   description: string | null;
+  default_commission_rate?: number;
   is_active: boolean;
   created_at: string;
 }
@@ -147,6 +148,16 @@ export interface ItemBundleComponent {
   bundle_item_id: string;
   component_item_id: string;
   qty_per_bundle: number;
+  created_at: string;
+}
+
+export interface ItemSupplier {
+  id: string;
+  company_id: string;
+  item_id: string;
+  contact_id: string;
+  supplier_code: string | null;
+  is_preferred: boolean;
   created_at: string;
 }
 
