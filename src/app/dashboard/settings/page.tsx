@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Lock, Save, ShieldCheck } from "lucide-react";
 import { useCompany } from "@/components/dashboard/company-context";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -43,6 +43,20 @@ export default function SettingsPage() {
   const [idleLockMinutes, setIdleLockMinutes] = useState<number>(
     Number(company?.settings_json?.idle_lock_minutes ?? 0)
   );
+  const [defaultItemTaxExempt, setDefaultItemTaxExempt] = useState(
+    company?.settings_json?.default_item_tax_exempt !== false
+  );
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const initial = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 60_000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -58,6 +72,7 @@ export default function SettingsPage() {
     const nextSettings = {
       ...(company.settings_json ?? {}),
       idle_lock_minutes: idleLockMinutes,
+      default_item_tax_exempt: defaultItemTaxExempt,
     };
 
     const supabase = createClient();
@@ -91,6 +106,51 @@ export default function SettingsPage() {
   }
 
   if (!company) return null;
+
+  const subscriptionStatus = company.subscription_status;
+  const subscriptionEndsAt = company.subscription_ends_at;
+  const subscriptionEndDate = subscriptionEndsAt
+    ? new Date(subscriptionEndsAt)
+    : null;
+  const subscriptionDaysLeft = subscriptionEndDate && now !== null
+    ? Math.ceil((subscriptionEndDate.getTime() - now) / 86400000)
+    : null;
+  const subscriptionExpired =
+    subscriptionStatus === "expired" ||
+    subscriptionStatus === "suspended" ||
+    (subscriptionDaysLeft !== null &&
+      subscriptionDaysLeft <= 0 &&
+      (subscriptionStatus === "trialing" ||
+        subscriptionStatus === "active" ||
+        subscriptionStatus === "past_due"));
+  const subscriptionStatusLabel = subscriptionExpired
+    ? subscriptionStatus === "suspended"
+      ? "موقوف"
+      : "منتهي"
+    : subscriptionStatus === "trialing"
+    ? "تجريبي"
+    : subscriptionStatus === "active"
+    ? "نشط"
+    : subscriptionStatus === "past_due"
+    ? "متأخر السداد"
+    : "غير محدد";
+  const subscriptionBadgeVariant = subscriptionExpired
+    ? "outline"
+    : subscriptionStatus === "active"
+    ? "default"
+    : subscriptionStatus === "trialing"
+    ? "secondary"
+    : "outline";
+  const subscriptionBadgeClass = subscriptionExpired
+    ? "border-destructive/40 text-destructive"
+    : subscriptionStatus === "past_due"
+    ? "border-amber-500/40 text-amber-600"
+    : undefined;
+  const subscriptionEndLabel = subscriptionEndDate
+    ? new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(
+        subscriptionEndDate
+      )
+    : "بلا تاريخ انتهاء";
 
   return (
     <div className="space-y-5">
@@ -200,6 +260,24 @@ export default function SettingsPage() {
                       <option value="inclusive">شامل الضريبة</option>
                     </select>
                   </div>
+
+                  <label className="sm:col-span-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-background/60 p-3 cursor-pointer">
+                    <div>
+                      <p className="text-sm font-bold">
+                        الأصناف الجديدة معفاة من الضريبة افتراضياً
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        عند إضافة صنف جديد تبدأ خانة «معفى» مفعّلة، ويمكن تغييرها لكل صنف.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={defaultItemTaxExempt}
+                      onChange={(e) => setDefaultItemTaxExempt(e.target.checked)}
+                      disabled={!canEdit}
+                      className="h-4 w-4 shrink-0 accent-primary"
+                    />
+                  </label>
                 </div>
               )}
             </div>
@@ -255,13 +333,39 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">الباقة</span>
                 <Badge variant="secondary">
-                  {plan?.name_ar ?? "الباقة المجانية"}
+                  {plan?.name_ar ?? "غير محددة"}
                 </Badge>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">حالة الاشتراك</span>
-                <Badge variant="outline">نشط</Badge>
+                <Badge
+                  variant={subscriptionBadgeVariant}
+                  className={subscriptionBadgeClass}
+                >
+                  {subscriptionStatusLabel}
+                </Badge>
               </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">تاريخ الانتهاء</span>
+                <span className="font-semibold tabular-nums">
+                  {subscriptionEndLabel}
+                </span>
+              </div>
+              {subscriptionStatus === "trialing" &&
+                subscriptionDaysLeft !== null && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">المتبقي</span>
+                    <span
+                      className={`font-bold tabular-nums${
+                        subscriptionDaysLeft <= 3 ? " text-destructive" : ""
+                      }`}
+                    >
+                      {subscriptionDaysLeft > 0
+                        ? `${subscriptionDaysLeft} يوم`
+                        : "انتهت"}
+                    </span>
+                  </div>
+                )}
             </CardContent>
           </Card>
 

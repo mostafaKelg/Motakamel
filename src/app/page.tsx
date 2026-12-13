@@ -93,7 +93,7 @@ export default function HomePage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link href="/login?mode=signup">
                   <Button size="lg" className="h-12 rounded-xl px-7 text-base shadow-sm">
-                    ابدأ مجاناً في دقيقة
+                    جرّب 15 يوماً مجاناً
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
                 </Link>
@@ -463,14 +463,14 @@ export default function HomePage() {
                   جاهز لتنظيم حسابات ومخزون محلك باحترافية؟
                 </h2>
                 <p className="text-sm text-muted-foreground sm:text-base">
-                  ابدأ تجربتك المجانية الآن في دقيقة واحدة — بدون بطاقة بنكية، ومع
-                  شجرة حسابات وضرائب جاهزة للتشغيل الفوري.
+                  جرّب المتكامل 15 يوماً مجاناً — بدون بطاقة بنكية، ومع شجرة
+                  حسابات وضرائب جاهزة للتشغيل الفوري.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <Link href="/login?mode=signup">
                   <Button size="lg" className="h-12 rounded-xl px-7 text-base shadow-sm">
-                    ابدأ مجاناً الآن
+                    جرّب 15 يوماً مجاناً
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
                 </Link>

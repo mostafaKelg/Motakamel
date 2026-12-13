@@ -4,6 +4,7 @@ import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Boxes,
   Calculator,
   ChevronDown,
@@ -40,6 +41,13 @@ interface RailTooltip {
   left: number;
 }
 
+function formatRemainingDays(days: number) {
+  if (days === 1) return "يوم واحد";
+  if (days === 2) return "يومان";
+  if (days >= 3 && days <= 10) return `${days} أيام`;
+  return `${days} يوماً`;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -47,6 +55,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [railTip, setRailTip] = useState<RailTooltip | null>(null);
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const initial = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 60_000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   // تفضيلات الشريط (موسّع/مطوي + المجموعات المطوية) من localStorage
   // عبر useSyncExternalStore لقراءة آمنة بعد التحميل بدون عدم تطابق SSR
@@ -60,6 +79,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     getHiddenGroupIds,
     getServerHiddenGroupIds,
   );
+
+  const subscriptionStatus = company?.subscription_status;
+  const subscriptionEndsAt = company?.subscription_ends_at ?? null;
+  const subscriptionEndDate = subscriptionEndsAt
+    ? new Date(subscriptionEndsAt)
+    : null;
+  const subscriptionDaysLeft = subscriptionEndDate && now !== null
+    ? Math.ceil((subscriptionEndDate.getTime() - now) / 86400000)
+    : null;
+  const subscriptionExpired =
+    subscriptionStatus === "expired" ||
+    subscriptionStatus === "suspended" ||
+    (subscriptionDaysLeft !== null &&
+      subscriptionDaysLeft <= 0 &&
+      (subscriptionStatus === "trialing" ||
+        subscriptionStatus === "active" ||
+        subscriptionStatus === "past_due"));
+  const subscriptionTrial =
+    subscriptionStatus === "trialing" && !subscriptionExpired;
+  const subscriptionWarning =
+    subscriptionExpired ||
+    (subscriptionDaysLeft !== null && subscriptionDaysLeft <= 3);
 
   // إغلاق درج الجوال بمفتاح Escape + منع تمرير المحتوى خلفه
   useEffect(() => {
@@ -377,6 +418,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Page Content */}
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+          {!loading && (subscriptionExpired || subscriptionTrial) && (
+            <div
+              role="status"
+              className={cn(
+                "mb-5 flex items-start gap-2 rounded-xl border px-4 py-3 text-xs font-semibold",
+                subscriptionWarning
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : "border-primary/30 bg-secondary text-secondary-foreground",
+              )}
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {subscriptionExpired
+                  ? "انتهى الاشتراك، النظام للقراءة فقط. جدّد الاشتراك للمتابعة."
+                  : subscriptionDaysLeft !== null
+                    ? `متبقٍّ ${formatRemainingDays(
+                        subscriptionDaysLeft,
+                      )} على نهاية الفترة التجريبية.`
+                    : "أنت في الفترة التجريبية. اشترك في إحدى الباقات للاستمرار بعد انتهائها."}
+              </span>
+            </div>
+          )}
           {loading ? (
             <div className="rounded-xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
               جاري تحميل بيانات الشركة...

@@ -60,7 +60,7 @@ export default function WarehousesPage() {
     if (!company || !nameAr.trim()) return;
 
     if (!editingId && !isPro && rows.length >= 1) {
-      setFeedback("إضافة أكثر من مخزن متاحة في الباقة الاحترافية فقط.");
+      setFeedback("إضافة أكثر من مخزن متاحة في الباقة المتقدمة فقط.");
       return;
     }
 
@@ -125,7 +125,7 @@ export default function WarehousesPage() {
               {!isPro && (
                 <Badge variant="outline" className="gap-1 text-[10px]">
                   <Lock className="h-3 w-3" />
-                  تعدد المخازن: احترافية
+                  تعدد المخازن: متقدمة
                 </Badge>
               )}
             </div>
@@ -133,7 +133,7 @@ export default function WarehousesPage() {
             {!isPro && !editingId && rows.length >= 1 && (
               <div className="rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
                 باقتك الحالية تشمل <strong>المخزن الرئيسي</strong> فقط. الترقية
-                إلى <strong>الباقة الاحترافية</strong> تفتح لك إضافة عدد غير
+                إلى <strong>الباقة المتقدمة</strong> تفتح لك إضافة عدد غير
                 محدود من المخازن والفروع.
               </div>
             )}

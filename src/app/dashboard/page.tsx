@@ -91,7 +91,7 @@ export default function DashboardPage() {
     if (!company) return;
     if (paidOnly && !isPaidPlan) {
       setCostingMsg(
-        "التبديل إلى هذه الطريقة متاح للباقات المدفوعة فقط (المتقدمة والاحترافية)."
+        "التبديل إلى هذه الطريقة متاح في الباقات المدفوعة (الأساسية والمتقدمة)."
       );
       return;
     }
@@ -259,7 +259,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Badge variant="secondary">
-              {plan?.name_ar ?? "الباقة المجانية"}
+              {plan?.name_ar ?? "غير محددة"}
             </Badge>
             {company.business_type && (
               <Badge variant="outline">{company.business_type}</Badge>
@@ -322,8 +322,8 @@ export default function DashboardPage() {
                 طريقة حساب تكلفة المخزون والأرباح
               </CardTitle>
               <CardDescription className="mt-1">
-                اختر الأسلوب المناسب لطبيعة تجارتك. الباقة المجانية تعتمد المتوسط
-                المرجح، والتبديل الحر متاح للباقات المدفوعة.
+                اختر الأسلوب المناسب لطبيعة تجارتك. التبديل الحر متاح في
+                الباقات المدفوعة.
               </CardDescription>
             </div>
             {!isPaidPlan && (

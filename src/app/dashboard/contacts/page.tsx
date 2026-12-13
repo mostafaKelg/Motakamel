@@ -601,7 +601,7 @@ export default function ContactsPage() {
                   {!isPro && (
                     <Badge variant="outline" className="gap-1 text-[10px]">
                       <Lock className="h-3 w-3" />
-                      للباقة الاحترافية
+                      للباقة المتقدمة
                     </Badge>
                   )}
                 </div>

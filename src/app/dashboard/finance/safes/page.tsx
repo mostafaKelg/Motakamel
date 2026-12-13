@@ -201,8 +201,8 @@ export default function SafesPage() {
 
             {!isPaid && !editingId && rows.length >= 1 && (
               <div className="rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
-                الباقة المجانية تشمل <strong>الخزينة الرئيسية</strong> فقط.
-                الترقية إلى الباقات المدفوعة تفتح لك إضافة حسابات بنكية ومحافظ
+                الباقة الحالية تشمل <strong>الخزينة الرئيسية</strong> فقط.
+                الترقية إلى الباقة الأساسية أو المتقدمة تفتح لك إضافة حسابات بنكية ومحافظ
                 وخزائن متعددة.
               </div>
             )}

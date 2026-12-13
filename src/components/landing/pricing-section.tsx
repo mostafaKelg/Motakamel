@@ -18,54 +18,37 @@ type BillingCycle = "monthly" | "yearly";
 
 const PLANS = [
   {
-    code: "free",
-    name: "الباقة المجانية",
-    subtitle: "للمحلات الناشئة وبداية التشغيل",
-    priceMonthly: 0,
-    priceYearly: 0,
-    highlighted: false,
-    cta: "ابدأ مجاناً الآن",
-    features: [
-      "مستخدم واحد",
-      "حتى 100 صنف في المخزون",
-      "حتى 150 فاتورة شهرياً",
-      "حتى 50 عميل ومورد",
-      "تقارير أساسية وطباعة مبسطة",
-    ],
-  },
-  {
     code: "growth",
-    name: "الباقة المتقدمة",
-    subtitle: "الأكثر ملاءمة للمحلات النشطة والتجزئة",
-    priceMonthly: 299,
-    priceYearly: 2990,
-    highlighted: true,
-    cta: "اختر الباقة المتقدمة",
+    name: "الأساسية",
+    subtitle: "للمحلات النشطة وبداية التوسع",
+    priceMonthly: 199,
+    priceYearly: 1990,
+    highlighted: false,
+    badge: "تجربة مجانية 15 يوماً",
+    cta: "جرّب 15 يوماً مجاناً",
     features: [
-      "حتى 3 مستخدمين",
-      "حتى 2,500 صنف في المخزون",
-      "فواتير وعملاء غير محدودين + مناديب ووسيط بعمولة",
-      "تعدد الخزائن والبنوك والمحافظ",
-      "تقارير ضريبية كاملة + تصدير Excel و PDF",
-      "قوالب طباعة (80mm / A5 / A4 / بسيط)",
-      "اختيار طريقة التكلفة (متوسط مرجح / آخر شراء / FIFO)",
+      "خزائن متعددة",
+      "مناديب ووسطاء بعمولة",
+      "طرق التكلفة (متوسط مرجح / آخر شراء / FIFO)",
+      "قوالب الطباعة (80mm / A5 / A4)",
+      "تقارير ضريبية وتصدير Excel و PDF",
     ],
   },
   {
     code: "pro",
-    name: "الباقة الاحترافية",
+    name: "المتقدمة",
     subtitle: "لشركات الجملة والتوزيع وتعدد الفروع",
-    priceMonthly: 699,
-    priceYearly: 6990,
-    highlighted: false,
-    cta: "اختر الباقة الاحترافية",
+    priceMonthly: 399,
+    priceYearly: 3990,
+    highlighted: true,
+    badge: "الأكثر طلباً",
+    cta: "ابدأ الآن",
     features: [
-      "حتى 10 مستخدمين مع مصفوفة صلاحيات",
-      "أصناف وفواتير غير محدودة + تعدد خزائن ومخازن وفروع",
-      "نظام الأطقم والمكونات (Bundles) + تقارير المحافظات والمناطق",
-      "تعديل الفواتير المرحّلة + سجل مراقبة (Audit Log)",
-      "كافة قوالب الطباعة (80mm / A5 / A4) وطرق التكلفة",
-      "قوائم مالية + مراكز تكلفة + موظفين ومرتبات",
+      "كل مزايا الباقة الأساسية",
+      "الأطقم والمكونات (Bundles)",
+      "مخازن متعددة",
+      "التوزيع الجغرافي (محافظات ومناطق)",
+      "تعديل الفواتير المرحّلة + سجل تدقيق",
     ],
   },
 ];
@@ -85,10 +68,10 @@ export function PricingSection() {
             <span>باقات واضحة بالجنيه المصري</span>
           </div>
           <h2 className="text-2xl font-extrabold sm:text-3xl">
-            ابدأ مجاناً وقم بالترقية مع نمو مبيعاتك
+            جرّب 15 يوماً مجاناً، ثم اختر الباقة المناسبة لنشاطك
           </h2>
           <p className="text-sm text-muted-foreground">
-            جميع الباقات تشمل شجرة الحسابات القياسية ومحرك القيود التلقائية، مع إمكانية الترقية عبر إنستا باي والمحافظ الإلكترونية.
+            باقتان واضحتان بالجنيه المصري، وكلتاهما تشمل شجرة الحسابات القياسية ومحرك القيود التلقائية، مع إمكانية الترقية عبر إنستا باي والمحافظ الإلكترونية.
           </p>
         </div>
 
@@ -118,13 +101,13 @@ export function PricingSection() {
           >
             <span>الدفع السنوي</span>
             <Badge variant="default" className="text-[10px]">
-              وفر شهرين مجاناً
+              وفر شهرين
             </Badge>
           </button>
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-6xl items-stretch gap-6 md:grid-cols-3">
+      <div className="mx-auto grid max-w-4xl items-stretch gap-6 md:grid-cols-2">
         {PLANS.map((plan) => {
           const price =
             cycle === "monthly" ? plan.priceMonthly : plan.priceYearly;
@@ -142,9 +125,13 @@ export function PricingSection() {
             >
               <div>
                 <CardHeader>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle>{plan.name}</CardTitle>
-                    {plan.highlighted && <Badge>الأكثر طلباً</Badge>}
+                    <Badge
+                      variant={plan.highlighted ? "default" : "secondary"}
+                    >
+                      {plan.badge}
+                    </Badge>
                   </div>
                   <CardDescription>{plan.subtitle}</CardDescription>
                   <div className="pt-3">
@@ -162,9 +149,7 @@ export function PricingSection() {
                       </p>
                     ) : (
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {plan.priceMonthly === 0
-                          ? "بدون بطاقة بنكية"
-                          : `أو ${formatNumber(plan.priceYearly, 0)} ج.م سنوياً`}
+                        أو {formatNumber(plan.priceYearly, 0)} ج.م سنوياً
                       </p>
                     )}
                   </div>

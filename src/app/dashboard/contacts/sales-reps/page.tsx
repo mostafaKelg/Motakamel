@@ -181,7 +181,7 @@ export default function SalesRepsPage() {
         <div className="flex items-center justify-between rounded-xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
           <span>
             ميزة <strong>مناديب المبيعات والعمولات حسب التصنيف</strong> متاحة
-            في الباقات المدفوعة (المتقدمة والاحترافية).
+            في الباقات المدفوعة (الأساسية والمتقدمة).
           </span>
           <Badge variant="outline" className="gap-1 shrink-0">
             <Lock className="h-3 w-3" />

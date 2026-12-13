@@ -21,20 +21,14 @@ export function RoiCalculator() {
   const recommendedPlan =
     branches > 1 || dailyInvoices > 180
       ? {
-          name: "الباقة الاحترافية",
-          price: "699 ج.م / شهر",
-          reason: "مثالية لتعدد الفروع والخزائن وصلاحيات الفريق المتقدمة",
-        }
-      : monthlyInvoices > 150
-      ? {
           name: "الباقة المتقدمة",
-          price: "299 ج.م / شهر",
-          reason: "فواتير غير محدودة وتقارير ضريبية وقوالب طباعة كاملة",
+          price: "399 ج.م / شهر",
+          reason: "مثالية لتعدد الفروع والمخازن والأطقم وصلاحيات الفريق",
         }
       : {
-          name: "الباقة المجانية",
-          price: "0 ج.م / شهر",
-          reason: "كافية تماماً لانطلاقة نشاطك حتى 150 فاتورة شهرياً",
+          name: "الباقة الأساسية",
+          price: "199 ج.م / شهر",
+          reason: "تشمل الخزائن المتعددة والمناديب والوسطاء وطرق التكلفة",
         };
 
   return (
@@ -164,7 +158,7 @@ export function RoiCalculator() {
               </div>
               <Link href="/login?mode=signup" className="shrink-0">
                 <Button className="w-full rounded-xl sm:w-auto">
-                  ابدأ بهذه الباقة
+                  جرّب 15 يوماً مجاناً
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
               </Link>

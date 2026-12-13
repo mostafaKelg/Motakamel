@@ -97,7 +97,7 @@ export function LandingNavbar() {
           </Link>
           <Link href="/login?mode=signup">
             <Button size="sm" className="rounded-xl shadow-xs">
-              ابدأ مجاناً
+              جرّب 15 يوماً مجاناً
             </Button>
           </Link>
           <button

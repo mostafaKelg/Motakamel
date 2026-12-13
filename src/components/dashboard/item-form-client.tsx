@@ -98,6 +98,8 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
 
   // Bundle Components
   const [bundleComponents, setBundleComponents] = useState<BundleRowDraft[]>([]);
+  const [salePriceTouched, setSalePriceTouched] = useState(false);
+  const [wholesalePriceTouched, setWholesalePriceTouched] = useState(false);
 
   // Item <-> suppliers
   const [supplierRows, setSupplierRows] = useState<SupplierRowDraft[]>([]);
@@ -179,8 +181,9 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
         ]);
 
         if (!active) return;
-        if (itemRes.data) {
-          const it = itemRes.data as Item;
+        const loadedItem = (itemRes.data ?? null) as Item | null;
+        if (loadedItem) {
+          const it = loadedItem;
           setItemType(it.item_type ?? "standard");
           setCode(it.code);
           setBarcode(it.barcode ?? "");
@@ -204,12 +207,35 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
         }
 
         if (compRes.data) {
-          setBundleComponents(
-            compRes.data.map((c) => ({
-              component_item_id: c.component_item_id as string,
-              qty_per_bundle: String(c.qty_per_bundle),
-            }))
-          );
+          const loadedComponents = compRes.data.map((c) => ({
+            component_item_id: c.component_item_id as string,
+            qty_per_bundle: String(c.qty_per_bundle),
+          }));
+          setBundleComponents(loadedComponents);
+
+          // A saved bundle price that differs from the component sum was
+          // edited manually; keep it and stop the automatic suggestion.
+          if (loadedItem?.item_type === "bundle") {
+            const compById = new Map(loadedStdItems.map((i) => [i.id, i]));
+            const totals = loadedComponents.reduce(
+              (acc, c) => {
+                const comp = compById.get(c.component_item_id);
+                const qty = Number(c.qty_per_bundle) || 0;
+                if (!comp || qty <= 0) return acc;
+                acc.sale += comp.sale_price * qty;
+                acc.wholesale += comp.wholesale_price * qty;
+                return acc;
+              },
+              { sale: 0, wholesale: 0 }
+            );
+            setSalePriceTouched(
+              Math.abs(Number(loadedItem.sale_price) - totals.sale) > 0.005
+            );
+            setWholesalePriceTouched(
+              Math.abs(Number(loadedItem.wholesale_price) - totals.wholesale) >
+                0.005
+            );
+          }
         }
 
         if (supLinkRes.data) {
@@ -225,9 +251,13 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
         setCode(`ITM-${String(loadedStdItems.length + 1).padStart(4, "0")}`);
         setTaxRateId(loadedTaxRates.find((t) => t.is_default)?.id ?? "");
         setDefaultWarehouseId(loadedWarehouses[0]?.id ?? "");
-        // No taxes configured/enabled for the company => items are exempt by default.
+        // Company setting decides the default; taxes disabled => always exempt.
+        const defaultTaxExempt =
+          company.settings_json?.default_item_tax_exempt !== false;
         if (!company.tax_enabled || loadedTaxRates.length === 0) {
           setIsTaxExempt(true);
+        } else {
+          setIsTaxExempt(defaultTaxExempt);
         }
       }
 
@@ -312,7 +342,7 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
     );
   }
 
-  // Bundle pricing: price and cost are the sum of the components.
+  // Bundle pricing: cost is derived; sale/wholesale are suggestions.
   const bundleTotals = (() => {
     let cost = 0;
     let sale = 0;
@@ -327,6 +357,23 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
     }
     return { cost, sale, wholesale };
   })();
+
+  // Suggested prices are derived; editing writes to state and marks it touched.
+  const bundleSaleValue =
+    itemType === "bundle" && !salePriceTouched
+      ? bundleTotals.sale.toFixed(2)
+      : salePrice;
+  const bundleWholesaleValue =
+    itemType === "bundle" && !wholesalePriceTouched
+      ? bundleTotals.wholesale.toFixed(2)
+      : wholesalePrice;
+
+  function applyBundleSuggestions() {
+    setSalePrice(bundleTotals.sale.toFixed(2));
+    setWholesalePrice(bundleTotals.wholesale.toFixed(2));
+    setSalePriceTouched(false);
+    setWholesalePriceTouched(false);
+  }
 
   // Compute live available sets if bundle
   const computedBundleSets = (() => {
@@ -348,7 +395,7 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
     setFeedback(null);
 
     if (itemType === "bundle" && !isPro) {
-      setFeedback("نظام الأطقم والمكونات متاح للباقة الاحترافية فقط.");
+      setFeedback("نظام الأطقم والمكونات متاح للباقة المتقدمة فقط.");
       return;
     }
 
@@ -367,12 +414,12 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
     const effectivePurchasePrice = isBundle
       ? bundleTotals.cost
       : Number(purchasePrice) || 0;
-    const effectiveSalePrice = isBundle
-      ? bundleTotals.sale
-      : Number(salePrice) || 0;
-    const effectiveWholesalePrice = isBundle
-      ? bundleTotals.wholesale
-      : Number(wholesalePrice) || 0;
+    const effectiveSalePrice =
+      isBundle && !salePriceTouched ? bundleTotals.sale : Number(salePrice) || 0;
+    const effectiveWholesalePrice =
+      isBundle && !wholesalePriceTouched
+        ? bundleTotals.wholesale
+        : Number(wholesalePrice) || 0;
 
     const payload = {
       company_id: company.id,
@@ -547,7 +594,7 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                   {!isPro && (
                     <Badge variant="outline" className="gap-1 text-[10px]">
                       <Lock className="h-3 w-3" />
-                      الأطقم: للباقة الاحترافية
+                      الأطقم: للباقة المتقدمة
                     </Badge>
                   )}
                 </div>
@@ -589,7 +636,7 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                       <p className="text-sm font-bold">طقم / مجموعة مكونات</p>
                       {!isPro && (
                         <Badge variant="outline" className="text-[10px]">
-                          احترافية
+                          المتقدمة
                         </Badge>
                       )}
                     </div>
@@ -626,7 +673,7 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                     <div className="rounded-xl border border-border bg-muted/50 p-4 text-xs leading-relaxed text-muted-foreground">
                       ميزة <strong>الأطقم والمكونات</strong> تتيح لك تعريف طقم
                       مكوّن من عدة قطع وحساب الأطقم المتاحة تلقائياً من أرصدة
-                      القطع المفردة. متاحة في <strong>الباقة الاحترافية</strong>.
+                      القطع المفردة. متاحة في <strong>الباقة المتقدمة</strong>.
                     </div>
                   ) : (
                     <>
@@ -696,24 +743,39 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                         إضافة قطعة مكونة للطقم
                       </Button>
 
-                      <div className="grid gap-2 rounded-xl border border-primary/30 bg-secondary/50 p-3 text-xs sm:grid-cols-3">
-                        <div>
-                          <span className="text-muted-foreground">سعر الشراء المحسوب: </span>
-                          <span className="font-bold tabular-nums">
-                            {formatNumber(bundleTotals.cost, 2)} ج.م
-                          </span>
+                      <div className="space-y-2 rounded-xl border border-primary/30 bg-secondary/50 p-3 text-xs">
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <div>
+                            <span className="text-muted-foreground">سعر الشراء المحسوب: </span>
+                            <span className="font-bold tabular-nums">
+                              {formatNumber(bundleTotals.cost, 2)} ج.م
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">سعر البيع المقترح: </span>
+                            <span className="font-bold tabular-nums">
+                              {formatNumber(bundleTotals.sale, 2)} ج.م
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">سعر الجملة المقترح: </span>
+                            <span className="font-bold tabular-nums">
+                              {formatNumber(bundleTotals.wholesale, 2)} ج.م
+                            </span>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-muted-foreground">سعر البيع المحسوب: </span>
-                          <span className="font-bold tabular-nums">
-                            {formatNumber(bundleTotals.sale, 2)} ج.م
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground">سعر الجملة المحسوب: </span>
-                          <span className="font-bold tabular-nums">
-                            {formatNumber(bundleTotals.wholesale, 2)} ج.م
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+                          <p className="text-[11px] leading-relaxed text-muted-foreground">
+                            سعر البيع والجملة قابلان للتعديل؛ التعديل اليدوي يوقف الاقتراح التلقائي.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={applyBundleSuggestions}
+                          >
+                            تطبيق السعر والتكلفة
+                          </Button>
                         </div>
                       </div>
                     </>
@@ -849,41 +911,45 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="salePrice">
-                    سعر البيع (قطاعي){itemType === "bundle" ? " — مجموع المكونات" : ""}
+                    سعر البيع (قطاعي){itemType === "bundle" ? " — يُقترح من المكونات" : ""}
                   </Label>
                   <Input
                     id="salePrice"
                     type="number"
                     step="0.01"
                     dir="ltr"
-                    readOnly={itemType === "bundle"}
-                    className={
-                      itemType === "bundle"
-                        ? "bg-muted/50 font-mono text-muted-foreground"
-                        : undefined
-                    }
-                    value={itemType === "bundle" ? bundleTotals.sale.toFixed(2) : salePrice}
-                    onChange={(e) => setSalePrice(e.target.value)}
+                    value={bundleSaleValue}
+                    onChange={(e) => {
+                      setSalePrice(e.target.value);
+                      if (itemType === "bundle") setSalePriceTouched(true);
+                    }}
                   />
+                  {itemType === "bundle" && (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      يمكنك تعديل السعر يدوياً؛ لن يعيد النظام اقتراحه تلقائياً بعد ذلك.
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="wholesalePrice">
-                    سعر الجملة{itemType === "bundle" ? " (مجموع المكونات)" : ""}
+                    سعر الجملة{itemType === "bundle" ? " — يُقترح من المكونات" : ""}
                   </Label>
                   <Input
                     id="wholesalePrice"
                     type="number"
                     step="0.01"
                     dir="ltr"
-                    readOnly={itemType === "bundle"}
-                    className={
-                      itemType === "bundle"
-                        ? "bg-muted/50 font-mono text-muted-foreground"
-                        : undefined
-                    }
-                    value={itemType === "bundle" ? bundleTotals.wholesale.toFixed(2) : wholesalePrice}
-                    onChange={(e) => setWholesalePrice(e.target.value)}
+                    value={bundleWholesaleValue}
+                    onChange={(e) => {
+                      setWholesalePrice(e.target.value);
+                      if (itemType === "bundle") setWholesalePriceTouched(true);
+                    }}
                   />
+                  {itemType === "bundle" && (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      يمكنك تعديل سعر الجملة يدوياً بشكل مستقل عن سعر البيع.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -971,7 +1037,8 @@ export function ItemFormClient({ itemId }: { itemId?: string }) {
                 {itemType === "bundle" && (
                   <div className="rounded-xl border border-primary/30 bg-secondary/50 p-3 text-xs leading-relaxed text-secondary-foreground sm:col-span-2">
                     الطقم لا يملك رصيداً افتتاحياً؛ رصيده المتاح يُحسب تلقائياً من
-                    أرصدة مكوناته، وتكلفته وسعره مجموع المكونات.
+                    أرصدة مكوناته، وتكلفته تُحسب من المكونات، وسعر بيعه يُقترح منها
+                    ويمكن تعديله يدوياً.
                   </div>
                 )}
               </CardContent>

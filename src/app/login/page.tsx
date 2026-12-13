@@ -352,7 +352,7 @@ function AuthFormContent() {
                   <CardDescription className="mt-1">
                     {authMode === "signin"
                       ? "أدخل بريدك الإلكتروني وكلمة المرور للوصول إلى لوحة التحكم"
-                      : "أنشئ حسابك مجاناً وابدأ إعداد شركتك خلال دقيقة"}
+                      : "أنشئ حسابك وابدأ تجربة 15 يوماً مجاناً خلال دقيقة"}
                   </CardDescription>
                 </div>
 
@@ -687,7 +687,7 @@ function AuthFormContent() {
                     onClick={() => switchAuthMode("signup")}
                     className="font-bold text-primary hover:underline cursor-pointer"
                   >
-                    أنشئ حساب نشاطك مجاناً
+                    جرّب 15 يوماً مجاناً
                   </button>
                 </span>
               ) : (
