@@ -27,6 +27,59 @@ const TYPE_LABELS: Record<InvoiceType, string> = {
   purchase_order: "إذن شراء",
 };
 
+type QuickRange =
+  | ""
+  | "today"
+  | "week"
+  | "month"
+  | "30d"
+  | "year"
+  | "lastYear"
+  | "12m";
+
+type AmountField = "" | "total" | "paid" | "remaining";
+type AmountOperator = "gt" | "lt" | "eq" | "between";
+
+function readAmount(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : null;
+}
+
+function buildAmountFilter(
+  field: AmountField,
+  operator: AmountOperator,
+  fromRaw: string,
+  toRaw: string
+): ((invoice: Invoice) => boolean) | null {
+  if (!field) return null;
+  const from = readAmount(fromRaw);
+  const to = readAmount(toRaw);
+  const metric = (invoice: Invoice): number => {
+    if (field === "total") return invoice.total_amount;
+    if (field === "paid") return invoice.paid_amount;
+    return invoice.remaining_amount;
+  };
+
+  if (operator === "between") {
+    if (from === null || to === null) return null;
+    return (invoice) => {
+      const value = metric(invoice);
+      return value >= from && value <= to;
+    };
+  }
+
+  if (from === null) return null;
+
+  return (invoice) => {
+    const value = metric(invoice);
+    if (operator === "gt") return value > from;
+    if (operator === "lt") return value < from;
+    return value === from;
+  };
+}
+
 export function InvoiceListClient({ side }: { side: "sales" | "purchases" }) {
   const { company } = useCompany();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -34,7 +87,11 @@ export function InvoiceListClient({ side }: { side: "sales" | "purchases" }) {
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [quickRange, setQuickRange] = useState<"" | "today" | "week" | "month" | "30d" | "year">("");
+  const [quickRange, setQuickRange] = useState<QuickRange>("");
+  const [amountField, setAmountField] = useState<AmountField>("");
+  const [amountOperator, setAmountOperator] = useState<AmountOperator>("gt");
+  const [amountFrom, setAmountFrom] = useState("");
+  const [amountTo, setAmountTo] = useState("");
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
   const [loading, setLoading] = useState(true);
 
@@ -81,7 +138,11 @@ export function InvoiceListClient({ side }: { side: "sales" | "purchases" }) {
 
   function resolveRange(): { from: string; to: string } {
     const today = new Date();
-    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    // تنسيق التاريخ بالتوقيت المحلي حتى لا تنزاح الحدود يوماً بسبب UTC.
+    const iso = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
     if (quickRange) {
       const start = new Date(today);
       switch (quickRange) {
@@ -99,6 +160,14 @@ export function InvoiceListClient({ side }: { side: "sales" | "purchases" }) {
         case "year":
           start.setMonth(0, 1);
           break;
+        case "12m":
+          start.setFullYear(start.getFullYear() - 1);
+          break;
+        case "lastYear":
+          return {
+            from: iso(new Date(today.getFullYear() - 1, 0, 1)),
+            to: iso(new Date(today.getFullYear() - 1, 11, 31)),
+          };
       }
       return { from: iso(start), to: iso(today) };
     }
@@ -106,12 +175,19 @@ export function InvoiceListClient({ side }: { side: "sales" | "purchases" }) {
   }
 
   const { from: rangeFrom, to: rangeTo } = resolveRange();
+  const amountFilter = buildAmountFilter(
+    amountField,
+    amountOperator,
+    amountFrom,
+    amountTo
+  );
 
   const filtered = invoices
     .filter((inv) => {
-      const q = search.trim().toLowerCase();
       if (rangeFrom && inv.invoice_date < rangeFrom) return false;
       if (rangeTo && inv.invoice_date > rangeTo) return false;
+      if (amountFilter && !amountFilter(inv)) return false;
+      const q = search.trim().toLowerCase();
       if (!q) return true;
       const cName = inv.contact_id ? contactMap[inv.contact_id] ?? "" : "";
       return (
@@ -183,6 +259,8 @@ export function InvoiceListClient({ side }: { side: "sales" | "purchases" }) {
               <option value="30d">آخر 30 يوماً</option>
               <option value="month">هذا الشهر</option>
               <option value="year">هذه السنة</option>
+              <option value="lastYear">السنة السابقة</option>
+              <option value="12m">آخر 12 شهراً</option>
             </select>
             <Input
               type="date"
@@ -212,6 +290,71 @@ export function InvoiceListClient({ side }: { side: "sales" | "purchases" }) {
               <option value="desc">التاريخ: الأحدث أولاً</option>
               <option value="asc">التاريخ: الأقدم أولاً</option>
             </select>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <select
+              value={amountField}
+              onChange={(e) => setAmountField(e.target.value as AmountField)}
+              aria-label="حقل المبلغ"
+              className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm"
+            >
+              <option value="">بدون فلتر مبلغ</option>
+              <option value="total">الإجمالي</option>
+              <option value="paid">المدفوع</option>
+              <option value="remaining">المتبقي</option>
+            </select>
+            <select
+              value={amountOperator}
+              onChange={(e) =>
+                setAmountOperator(e.target.value as AmountOperator)
+              }
+              aria-label="عامل مقارنة المبلغ"
+              disabled={!amountField}
+              className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50"
+            >
+              <option value="gt">أكبر من</option>
+              <option value="lt">أقل من</option>
+              <option value="eq">يساوي</option>
+              <option value="between">بين</option>
+            </select>
+            <Input
+              type="number"
+              dir="ltr"
+              inputMode="decimal"
+              aria-label="قيمة المبلغ"
+              placeholder="القيمة"
+              value={amountFrom}
+              disabled={!amountField}
+              onChange={(e) => setAmountFrom(e.target.value)}
+              className="tabular-nums"
+            />
+            <Input
+              type="number"
+              dir="ltr"
+              inputMode="decimal"
+              aria-label="إلى قيمة"
+              placeholder="إلى"
+              value={amountTo}
+              disabled={!amountField || amountOperator !== "between"}
+              onChange={(e) => setAmountTo(e.target.value)}
+              className="tabular-nums"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!amountField && !amountFrom && !amountTo}
+              onClick={() => {
+                setAmountField("");
+                setAmountOperator("gt");
+                setAmountFrom("");
+                setAmountTo("");
+              }}
+              className="justify-self-start sm:justify-self-auto"
+            >
+              مسح فلتر المبلغ
+            </Button>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs font-semibold">

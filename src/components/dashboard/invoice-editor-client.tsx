@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   Barcode,
   CheckCircle2,
   Printer,
@@ -105,7 +106,17 @@ export function InvoiceEditorClient({
 
   const [itemQuery, setItemQuery] = useState("");
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current !== null) {
+        window.clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!company) return;
@@ -244,7 +255,23 @@ export function InvoiceEditorClient({
     [taxRates]
   );
 
+  function clearFormError() {
+    setFormError(null);
+  }
+
+  function showSuccess(message: string) {
+    if (successTimerRef.current !== null) {
+      window.clearTimeout(successTimerRef.current);
+    }
+    setSuccessMessage(message);
+    successTimerRef.current = window.setTimeout(() => {
+      setSuccessMessage(null);
+      successTimerRef.current = null;
+    }, 5000);
+  }
+
   function addItemToLines(item: Item) {
+    clearFormError();
     const defaultVat = taxRates.find((t) => t.is_default && t.tax_type === "vat");
     const itemTax =
       company?.tax_enabled && !item.is_tax_exempt
@@ -301,12 +328,14 @@ export function InvoiceEditorClient({
   }
 
   function updateLine(index: number, patch: Partial<LineDraft>) {
+    clearFormError();
     setLines((prev) =>
       prev.map((l, idx) => (idx === index ? { ...l, ...patch } : l))
     );
   }
 
   function removeLine(index: number) {
+    clearFormError();
     setLines((prev) => prev.filter((_, idx) => idx !== index));
   }
 
@@ -358,10 +387,15 @@ export function InvoiceEditorClient({
 
   async function handleSave(action: "new" | "print" | "close") {
     if (!company) return;
-    setFeedback(null);
+    setFormError(null);
+    setSuccessMessage(null);
+    if (successTimerRef.current !== null) {
+      window.clearTimeout(successTimerRef.current);
+      successTimerRef.current = null;
+    }
 
     if (lines.length === 0) {
-      setFeedback("يرجى إضافة صنف واحد على الأقل إلى الفاتورة.");
+      setFormError("يرجى إضافة صنف واحد على الأقل إلى الفاتورة.");
       return;
     }
 
@@ -402,7 +436,7 @@ export function InvoiceEditorClient({
     setSaving(false);
 
     if (error || !data) {
-      setFeedback(error?.message ?? "تعذّر حفظ الفاتورة.");
+      setFormError(error?.message ?? "تعذّر حفظ الفاتورة.");
       return;
     }
 
@@ -420,7 +454,7 @@ export function InvoiceEditorClient({
       setWhtRate("0");
       setPaidAmount("0");
       setNotes("");
-      setFeedback(`تم حفظ المستند رقم ${saved.invoice_no} بنجاح.`);
+      showSuccess(`تم حفظ المستند رقم ${saved.invoice_no} بنجاح.`);
       return;
     }
 
@@ -462,10 +496,23 @@ export function InvoiceEditorClient({
 
       <TabStrip tabs={isSaleSide ? SALES_TABS : PURCHASES_TABS} />
 
-      {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-secondary px-4 py-2.5 text-xs font-semibold text-secondary-foreground">
-          <CheckCircle2 className="h-4 w-4 text-primary" />
-          <span>{feedback}</span>
+      {formError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-semibold text-destructive"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{formError}</span>
+        </div>
+      )}
+
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-primary/30 bg-secondary px-4 py-2.5 text-xs font-semibold text-secondary-foreground"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+          <span>{successMessage}</span>
         </div>
       )}
 
@@ -489,7 +536,10 @@ export function InvoiceEditorClient({
                   <select
                     id="invContact"
                     value={contactId}
-                    onChange={(e) => setContactId(e.target.value)}
+                    onChange={(e) => {
+                      setContactId(e.target.value);
+                      clearFormError();
+                    }}
                     className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm"
                   >
                     <option value="">
@@ -526,7 +576,10 @@ export function InvoiceEditorClient({
                     type="date"
                     dir="ltr"
                     value={invoiceDate}
-                    onChange={(e) => setInvoiceDate(e.target.value)}
+                    onChange={(e) => {
+                      setInvoiceDate(e.target.value);
+                      clearFormError();
+                    }}
                   />
                 </div>
 
@@ -535,7 +588,10 @@ export function InvoiceEditorClient({
                   <select
                     id="invTaxMode"
                     value={taxMode}
-                    onChange={(e) => setTaxMode(e.target.value as TaxMode)}
+                    onChange={(e) => {
+                      setTaxMode(e.target.value as TaxMode);
+                      clearFormError();
+                    }}
                     className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm"
                   >
                     <option value="exclusive">غير شامل الضريبة</option>
@@ -757,7 +813,10 @@ export function InvoiceEditorClient({
                         min="0"
                         dir="ltr"
                         value={discountAmount}
-                        onChange={(e) => setDiscountAmount(e.target.value)}
+                        onChange={(e) => {
+                          setDiscountAmount(e.target.value);
+                          clearFormError();
+                        }}
                       />
                     </div>
                     <div className="space-y-1">
@@ -768,7 +827,10 @@ export function InvoiceEditorClient({
                         min="0"
                         dir="ltr"
                         value={extraAmount}
-                        onChange={(e) => setExtraAmount(e.target.value)}
+                        onChange={(e) => {
+                          setExtraAmount(e.target.value);
+                          clearFormError();
+                        }}
                       />
                     </div>
                     <div className="space-y-1">
@@ -776,7 +838,10 @@ export function InvoiceEditorClient({
                       <select
                         value={whtRate}
                         disabled={isReturn}
-                        onChange={(e) => setWhtRate(e.target.value)}
+                        onChange={(e) => {
+                          setWhtRate(e.target.value);
+                          clearFormError();
+                        }}
                         className="flex h-[var(--density-control-h)] w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50"
                       >
                         <option value="0">بدون خصم وتحصيل (0%)</option>
@@ -846,9 +911,10 @@ export function InvoiceEditorClient({
                           <Label className="text-xs">المدفوع</Label>
                           <button
                             type="button"
-                            onClick={() =>
-                              setPaidAmount(totals.grandTotal.toFixed(2))
-                            }
+                            onClick={() => {
+                              setPaidAmount(totals.grandTotal.toFixed(2));
+                              clearFormError();
+                            }}
                             className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
                           >
                             بالكامل
@@ -860,7 +926,10 @@ export function InvoiceEditorClient({
                           min="0"
                           dir="ltr"
                           value={paidAmount}
-                          onChange={(e) => setPaidAmount(e.target.value)}
+                          onChange={(e) => {
+                            setPaidAmount(e.target.value);
+                            clearFormError();
+                          }}
                           className="h-9 tabular-nums"
                         />
                       </div>

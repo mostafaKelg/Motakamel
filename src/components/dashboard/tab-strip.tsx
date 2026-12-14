@@ -11,8 +11,20 @@ export interface TabLinkItem {
   icon?: React.ReactNode;
 }
 
+function pickActiveHref(pathname: string, hrefs: string[]): string | null {
+  const matches = hrefs.filter(
+    (h) => pathname === h || pathname.startsWith(`${h}/`)
+  );
+  matches.sort((a, b) => b.length - a.length);
+  return matches[0] ?? null;
+}
+
 export function TabStrip({ tabs }: { tabs: TabLinkItem[] }) {
   const pathname = usePathname();
+  const activeHref = pickActiveHref(
+    pathname,
+    tabs.map((t) => t.href)
+  );
 
   return (
     <nav
@@ -20,8 +32,7 @@ export function TabStrip({ tabs }: { tabs: TabLinkItem[] }) {
       className="sticky top-16 z-20 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-border bg-background/95 p-1 backdrop-blur shadow-xs"
     >
       {tabs.map((tab) => {
-        const active =
-          pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+        const active = tab.href === activeHref;
         return (
           <Link
             key={tab.href}
